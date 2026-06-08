@@ -266,6 +266,16 @@
                             <span class="font-black text-xl text-brand-600 dark:text-brand-400" id="display-total">Rp 0</span>
                         </div>
                     </div>
+                    </div>
+                </div>
+
+                <!-- Signature Section -->
+                <div class="mt-12 flex justify-end pr-4 md:pr-12">
+                    <div class="text-center">
+                        <p class="text-sm text-slate-600 dark:text-slate-400 mb-16">Hormat Kami,</p>
+                        <p class="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-300 dark:border-slate-600 pb-1">Januar Web Brebes</p>
+                        <p class="text-xs text-slate-500 mt-1">Jasa Digital Profesional</p>
+                    </div>
                 </div>
 
             </div>
@@ -455,9 +465,17 @@
             const invoiceNo = document.getElementById('inv-number').value.replace(/\//g, '-');
             const clientName = document.getElementById('client-name').value || 'Klien';
             
+            window.scrollTo(0, 0);
+            
             // Simpan tampilan asli dan ubah ke tampilan khusus dokumen cetak (flat)
             const originalClassName = element.className;
             element.className = "w-full max-w-4xl mx-auto bg-white";
+            
+            // Hapus sementara class overflow yang bisa memotong PDF di layar kecil
+            const tableWrapper = document.querySelector('.overflow-x-auto');
+            if (tableWrapper) {
+                tableWrapper.classList.remove('overflow-x-auto');
+            }
 
             const opt = {
                 margin:       [0.2, 0, 0.2, 0], // Margin atas dan bawah
@@ -467,6 +485,7 @@
                     scale: 2, 
                     useCORS: true, 
                     logging: false,
+                    scrollY: 0, // Hindari masalah terpotong karena scroll
                     windowWidth: 1024 // Wajib: Paksa render sebagai desktop agar layout tidak berantakan
                 },
                 jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
@@ -482,6 +501,9 @@
                 // Kembalikan tampilan ke semula
                 if(wasDark) document.documentElement.classList.add('dark');
                 element.className = originalClassName;
+                if (tableWrapper) {
+                    tableWrapper.classList.add('overflow-x-auto');
+                }
                 showToast('PDF berhasil diunduh!', 'success');
             });
         }
