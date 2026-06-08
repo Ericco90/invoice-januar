@@ -36,8 +36,7 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     
-    <!-- html2pdf.js for PDF Generation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- jsPDF and html2canvas removed. Using Native Print. -->
 
     <style>
         body { font-family: 'Inter', sans-serif; }
@@ -64,15 +63,22 @@
 
         /* Print Optimization */
         @media print {
-            body { background: white !important; }
+            @page { size: A4 portrait; margin: 10mm 15mm; }
+            html, body { height: auto !important; min-height: auto !important; overflow: visible !important; background: white !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             .no-print { display: none !important; }
             .print-shadow-none { box-shadow: none !important; border: none !important; }
-            .invoice-input { border: none !important; background: transparent !important; padding: 0 !important; color: #000 !important; }
+            .invoice-input { border: none !important; background: transparent !important; padding: 0 !important; color: #000 !important; resize: none !important; }
             /* Force text colors in print to be dark */
             .dark input, .dark textarea, .dark select, .dark p, .dark h1, .dark h2, .dark h3, .dark span, .dark div { color: #000 !important; }
-            #invoice-container { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+            #invoice-container { padding: 0 !important; margin: 0 !important; max-width: 100% !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; }
             /* Custom Select Print Appearance */
             select.invoice-input { appearance: none; -webkit-appearance: none; color: #000 !important; }
+            /* Make table borders visible in print */
+            th, td { border-color: #e2e8f0 !important; }
+            .overflow-x-auto, .overflow-hidden { overflow: visible !important; }
+            table { page-break-inside: auto; width: 100% !important; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            thead { display: table-header-group; }
         }
 
         /* Toast Animation */
@@ -124,8 +130,8 @@
     </div>
 
     <!-- Main Invoice Document -->
-    <div class="px-4 mt-8">
-        <div id="invoice-container" class="max-w-4xl mx-auto bg-white dark:bg-slate-800 shadow-2xl print-shadow-none rounded-2xl overflow-hidden print:rounded-none">
+    <div class="px-4 mt-8 print:px-0 print:mt-0">
+        <div id="invoice-container" class="max-w-4xl mx-auto bg-white dark:bg-slate-800 shadow-2xl print-shadow-none rounded-2xl overflow-hidden print:rounded-none print:overflow-visible">
             
             <!-- Top Header Banner -->
             <div class="h-2 w-full bg-gradient-to-r from-brand-400 via-brand-600 to-brand-800"></div>
@@ -206,8 +212,8 @@
 
                 <!-- Table Section -->
                 <div class="mb-6">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse min-w-[700px]">
+                    <div class="overflow-x-auto print:overflow-visible">
+                        <table class="w-full text-left border-collapse min-w-[700px] print:min-w-0">
                             <thead>
                                 <tr class="bg-slate-50 dark:bg-slate-900/50">
                                     <th class="py-3 px-4 font-semibold text-sm text-slate-600 dark:text-slate-300 rounded-tl-lg w-1/2">Nama Layanan</th>
@@ -461,51 +467,26 @@
         // --- Actions ---
 
         function generatePDF() {
-            const element = document.getElementById('invoice-container');
             const invoiceNo = document.getElementById('inv-number').value.replace(/\//g, '-');
             const clientName = document.getElementById('client-name').value || 'Klien';
             
-            window.scrollTo(0, 0);
-            
-            // Simpan tampilan asli dan ubah ke tampilan khusus dokumen cetak (flat)
-            const originalClassName = element.className;
-            element.className = "w-full max-w-4xl mx-auto bg-white";
-            
-            // Hapus sementara class overflow yang bisa memotong PDF di layar kecil
-            const tableWrapper = document.querySelector('.overflow-x-auto');
-            if (tableWrapper) {
-                tableWrapper.classList.remove('overflow-x-auto');
-            }
+            // Simpan title asli
+            const originalTitle = document.title;
+            // Set title document untuk mengatur default nama file saat di-save sebagai PDF
+            document.title = `Invoice_${clientName}_${invoiceNo}`;
 
-            const opt = {
-                margin:       [0, 0, 0, 0], // Margin nol agar lebih banyak ruang untuk konten
-                filename:     `Invoice_${clientName}_${invoiceNo}.pdf`,
-                image:        { type: 'jpeg', quality: 1 },
-                html2canvas:  { 
-                    scale: 2, 
-                    useCORS: true, 
-                    logging: false,
-                    scrollY: 0, // Hindari masalah terpotong karena scroll
-                    windowWidth: 1024 // Wajib: Paksa render sebagai desktop agar layout tidak berantakan
-                },
-                jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+            // Kembalikan title asli setelah dialog print tertutup atau setelah beberapa saat
+            const restoreTitle = () => {
+                document.title = originalTitle;
+                window.removeEventListener('afterprint', restoreTitle);
             };
+            window.addEventListener('afterprint', restoreTitle);
 
-            // Temporary hide dark mode for PDF generation
-            const wasDark = document.documentElement.classList.contains('dark');
-            if(wasDark) document.documentElement.classList.remove('dark');
-            
-            showToast('Membuat PDF...', 'info');
-            
-            return html2pdf().set(opt).from(element).save().then(() => {
-                // Kembalikan tampilan ke semula
-                if(wasDark) document.documentElement.classList.add('dark');
-                element.className = originalClassName;
-                if (tableWrapper) {
-                    tableWrapper.classList.add('overflow-x-auto');
-                }
-                showToast('PDF berhasil diunduh!', 'success');
-            });
+            // Panggil dialog print bawaan browser
+            window.print();
+
+            // Fallback untuk browser yang tidak mendukung event afterprint dengan baik
+            setTimeout(restoreTitle, 5000);
         }
 
         function sendWA() {
